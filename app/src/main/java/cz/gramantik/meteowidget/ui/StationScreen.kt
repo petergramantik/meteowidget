@@ -20,6 +20,7 @@ import cz.gramantik.meteowidget.MainActivity
 import cz.gramantik.meteowidget.MeteoDb
 import cz.gramantik.meteowidget.HistoryBackfill
 import cz.gramantik.meteowidget.TuyaClient
+import cz.gramantik.meteowidget.IotExpiry
 import cz.gramantik.meteowidget.Prefs
 import cz.gramantik.meteowidget.PressureHistory
 import cz.gramantik.meteowidget.Sample
@@ -105,13 +106,13 @@ class StationScreen(private val a: Activity) : MainActivity.Screen {
             p.lastUpdate > 0 -> "Aktualizováno ${dateTime(p.lastUpdate)}" to C.DIM
             else -> "Načítám…" to C.DIM
         }
-        val expired = p.lastError != null && cz.gramantik.meteowidget.IotExpiry.isExpiredError(p.lastError)
+        val expired = p.lastError != null && IotExpiry.isExpiredError(p.lastError)
         content.addView(a.text(status + if (expired) " – klepni pro návod" else "", 12f, statusColor).apply {
-            if (expired) { setOnClickListener { cz.gramantik.meteowidget.IotExpiry.showHelp(a) }; tvFocus() }
+            if (expired) { setOnClickListener { IotExpiry.showHelp(a) }; tvFocus() }
         }, a.lp(bottom = 8))
-        cz.gramantik.meteowidget.IotExpiry.warning(p)?.let { wtxt ->
+        IotExpiry.warning(p)?.let { wtxt ->
             content.addView(a.text(wtxt, 12f, C.ACCENT).apply {
-                setOnClickListener { cz.gramantik.meteowidget.IotExpiry.showHelp(a) }; tvFocus()
+                setOnClickListener { IotExpiry.showHelp(a) }; tvFocus()
             }, a.lp(bottom = 8))
         }
 

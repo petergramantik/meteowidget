@@ -32,6 +32,9 @@
         </LinearLayout>
         <TextView style="@style/Label" android:text="Device ID stanice" />
         <EditText android:id="@+id/device_id" style="@style/Field" android:inputType="text" />
+        <TextView style="@style/Label" android:text="IoT Core platí do (d.m.rrrr) – 14 dní předem přijde upozornění; po schváleném prodloužení se nastaví samo" />
+        <EditText android:id="@+id/iot_until" style="@style/Field" android:inputType="text" android:hint="např. 10.6.2027" />
+        <TextView android:id="@+id/iot_help" style="@style/Label" android:textColor="#1E88E5" android:text="Jak prodloužit zkušební dobu Tuya IoT Core ›" android:focusable="true" android:clickable="true" android:paddingTop="6dp" android:paddingBottom="6dp" />
         <TextView style="@style/Label" android:text="Datové centrum" />
         <Spinner android:id="@+id/data_center" android:layout_width="match_parent" android:layout_height="wrap_content" />
         <TextView android:id="@+id/st_tuya" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="13sp" />

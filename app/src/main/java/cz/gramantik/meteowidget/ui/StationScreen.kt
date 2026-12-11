@@ -18,6 +18,8 @@ import cz.gramantik.meteowidget.Channel
 import cz.gramantik.meteowidget.ForecastFull
 import cz.gramantik.meteowidget.MainActivity
 import cz.gramantik.meteowidget.MeteoDb
+import cz.gramantik.meteowidget.HistoryBackfill
+import cz.gramantik.meteowidget.TuyaClient
 import cz.gramantik.meteowidget.Prefs
 import cz.gramantik.meteowidget.PressureHistory
 import cz.gramantik.meteowidget.Sample
@@ -39,7 +41,7 @@ class StationScreen(private val a: Activity) : MainActivity.Screen {
     override val view: View = ScrollView(a).apply { addView(content); isFillViewport = true }
 
     // stav historie
-    private enum class Period(val label: String) { H24("24 h"), D7("7 dní"), D30("30 dní"), DAY("Den…"), RANGE("Rozsah…") }
+    private enum class Period(val label: String) { H1("1 h"), H6("6 h"), H24("24 h"), D7("7 dní"), D30("30 dní"), DAY("Den…"), RANGE("Rozsah…") }
     private enum class Metric(val label: String) { TEMP("Teplota"), HUM("Vlhkost"), PRES("Tlak"), WIND("Vítr"), RAIN("Srážky"), UV("UV"), LIGHT("Světlo") }
     private var period = Period.H24
     /** vybrané veličiny (vícenásobný výběr, pamatuje se) */
@@ -103,7 +105,15 @@ class StationScreen(private val a: Activity) : MainActivity.Screen {
             p.lastUpdate > 0 -> "Aktualizováno ${dateTime(p.lastUpdate)}" to C.DIM
             else -> "Načítám…" to C.DIM
         }
-        content.addView(a.text(status, 12f, statusColor), a.lp(bottom = 8))
+        val expired = p.lastError != null && cz.gramantik.meteowidget.IotExpiry.isExpiredError(p.lastError)
+        content.addView(a.text(status + if (expired) " – klepni pro návod" else "", 12f, statusColor).apply {
+            if (expired) { setOnClickListener { cz.gramantik.meteowidget.IotExpiry.showHelp(a) }; tvFocus() }
+        }, a.lp(bottom = 8))
+        cz.gramantik.meteowidget.IotExpiry.warning(p)?.let { wtxt ->
+            content.addView(a.text(wtxt, 12f, C.ACCENT).apply {
+                setOnClickListener { cz.gramantik.meteowidget.IotExpiry.showHelp(a) }; tvFocus()
+            }, a.lp(bottom = 8))
+        }
 
         if (w != null && a.isTv()) humidityWarnings(p, w)
         alerts()
@@ -473,6 +483,8 @@ class StationScreen(private val a: Activity) : MainActivity.Screen {
     private fun rangeMs(): Pair<Long, Long> {
         val now = System.currentTimeMillis()
         return when (period) {
+            Period.H1 -> now - 3_600_000L to now
+            Period.H6 -> now - 6 * 3_600_000L to now
             Period.H24 -> now - 24 * 3_600_000L to now
             Period.D7 -> now - 7 * 86_400_000L to now
             Period.D30 -> now - 30 * 86_400_000L to now
@@ -480,6 +492,25 @@ class StationScreen(private val a: Activity) : MainActivity.Screen {
                 dayFrom.atStartOfDay(zone).toInstant().toEpochMilli() to
                     dayTo.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli() - 1
         }
+    }
+
+    /** podrobná data pro 1 h / 6 h: (období, čas stažení, vzorky) */
+    private var fineCache: Triple<Period, Long, List<Sample>>? = null
+    @Volatile private var fineLoading = false
+
+    private fun loadFine(pr: Period, from: Long, to: Long) {
+        if (fineLoading) return
+        fineLoading = true
+        val p = Prefs(a)
+        Thread {
+            val res = try { HistoryBackfill.fine(p, TuyaClient(p), from, to) } catch (e: Exception) { null }
+            a.runOnUiThread {
+                fineLoading = false
+                // při chybě zůstane uložená historie (nezkoušet znovu hned)
+                fineCache = Triple(pr, System.currentTimeMillis(), res?.takeIf { it.size >= 2 } ?: MeteoDb.get(a).range(from, to))
+                if (period == pr) fillHistory()
+            }
+        }.start()
     }
 
     private fun history() {
@@ -533,7 +564,17 @@ class StationScreen(private val a: Activity) : MainActivity.Screen {
                 a.lp(bottom = 6)
             )
         }
-        val samples = MeteoDb.get(a).range(from, to)
+        val short = period == Period.H1 || period == Period.H6
+        val fc = fineCache
+        val samples = if (short && fc != null && fc.first == period && System.currentTimeMillis() - fc.second < 3 * 60_000L) fc.third
+            else MeteoDb.get(a).range(from, to)
+        if (short && (fc == null || fc.first != period || System.currentTimeMillis() - fc.second >= 3 * 60_000L)) {
+            // podrobná data z Tuya na pozadí, mezitím uložená historie
+            loadFine(period, from, to)
+            c.addView(a.text("Načítám podrobná data z Tuya…", 11f, C.DIM), a.lp(bottom = 4))
+        } else if (short) {
+            c.addView(a.text("Podrobná data z Tuya (každá změna)", 11f, C.DIM), a.lp(bottom = 4))
+        }
         val p = Prefs(a)
         fun s(col: String, name: String, color: Int, unit: String, bars: Boolean = false, own: Boolean = false): Series? {
             val list = samples.filter { it.get(col) != null }

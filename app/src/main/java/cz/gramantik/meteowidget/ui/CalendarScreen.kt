@@ -157,6 +157,8 @@ class CalendarScreen(private val a: Activity) : MainActivity.Screen, KeyHandler,
         Mode.entries.forEach { m ->
             bar.addView(a.chip(m.label, m == mode) {
                 mode = m
+                // týden se vždy otevře na aktuálním týdnu
+                if (m == Mode.WEEK) selected = LocalDate.now()
                 if (m != Mode.YEAR) anchor = YearMonth.from(selected)
                 refresh()
             }.apply { tag = "mode_${m.name}"; tvFocus(scale = 1.0f) }, a.lp(WRAP, WRAP, end = 6))

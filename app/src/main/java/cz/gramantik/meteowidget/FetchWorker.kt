@@ -46,8 +46,10 @@ object Sync {
                 } catch (e: Exception) {
                     // upozornění nesmí shodit stahování
                 }
+                try { IotExpiry.afterFetch(ctx, p, true, null) } catch (e: Exception) { }
             } catch (e: Exception) {
                 p.lastError = e.message ?: e.javaClass.simpleName
+                try { IotExpiry.afterFetch(ctx, p, false, p.lastError) } catch (x: Exception) { }
             }
             if (heavy) {
                 try {

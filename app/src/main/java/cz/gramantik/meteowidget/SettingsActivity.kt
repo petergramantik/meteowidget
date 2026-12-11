@@ -23,6 +23,7 @@ class SettingsActivity : Activity() {
     private lateinit var updateStatus: TextView
     private lateinit var updateButton: Button
     private val numFields = ArrayList<Pair<EditText, (Float) -> Unit>>()
+    private var iotSaver: (() -> Unit)? = null
     private var scheduleSaver: (() -> Unit)? = null
     private var morningSaver: (() -> Unit)? = null
     private var calSaver: (() -> Unit)? = null
@@ -60,6 +61,21 @@ class SettingsActivity : Activity() {
         accessId.setText(prefs.accessId)
         secret.setText(prefs.accessSecret)
         deviceId.setText(prefs.deviceId)
+        val iotUntil = findViewById<EditText>(R.id.iot_until)
+        prefs.iotUntil?.let { iotUntil.setText("${it.dayOfMonth}.${it.monthValue}.${it.year}") }
+        val saveIot = {
+            val t = iotUntil.text.toString().trim()
+            if (t.isEmpty()) prefs.iotUntil = null
+            else Regex("^(\\d{1,2})\\.\\s*(\\d{1,2})\\.\\s*(\\d{4})$").find(t)?.let { m ->
+                try {
+                    prefs.iotUntil = java.time.LocalDate.of(m.groupValues[3].toInt(), m.groupValues[2].toInt(), m.groupValues[1].toInt())
+                } catch (e: Exception) { }
+            }
+            Unit
+        }
+        iotSaver = saveIot
+        iotUntil.setOnFocusChangeListener { _, has -> if (!has) saveIot() }
+        findViewById<TextView>(R.id.iot_help).setOnClickListener { IotExpiry.showHelp(this) }
 
         // ---------- názvy ----------
         val nameFields = mapOf(
@@ -322,6 +338,7 @@ class SettingsActivity : Activity() {
             prefs.accessId = accessId.text.toString()
             prefs.accessSecret = secret.text.toString()
             prefs.deviceId = deviceId.text.toString()
+            iotSaver?.invoke()
             prefs.host = Prefs.DATA_CENTERS[dc.selectedItemPosition].second
             nameFields.forEach { (ch, e) -> prefs.setChannelName(ch, e.text.toString()) }
             prefs.forecastSource = sources[source.selectedItemPosition].second
@@ -561,6 +578,7 @@ class SettingsActivity : Activity() {
     override fun onPause() {
         super.onPause()
         // čísla se uloží i při odchodu tlačítkem Zpět přímo z políčka
+        iotSaver?.invoke()
         numFields.forEach { (e, set) -> e.text.toString().replace(',', '.').toFloatOrNull()?.let(set) }
     }
 

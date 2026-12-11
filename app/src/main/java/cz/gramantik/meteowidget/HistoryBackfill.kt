@@ -173,6 +173,33 @@ object HistoryBackfill {
         }
     }
 
+    /**
+     * Podrobná data přímo z Tuya pro krátké období (1 h / 6 h) – každá hlášená změna,
+     * po minutách. Do databáze se neukládají. Hodnoty před začátkem se dotáhnou
+     * z 2 h navíc, aby graf začínal od kraje.
+     */
+    fun fine(p: Prefs, client: TuyaClient, from: Long, to: Long): List<Sample> {
+        val pre = from - 2 * 3_600_000L
+        var logs = client.fetchReportLogsMulti(CODES, pre, to, maxPages = 20)
+        if (logs.isEmpty()) logs = client.fetchLogsV1Multi(CODES, pre, to, maxPages = 20)
+        val spec = p.spec
+        val sorted = logs.sortedBy { it.t }
+        val carry = HashMap<String, Any>()
+        val out = ArrayList<Sample>()
+        var i = 0
+        while (i < sorted.size && sorted[i].t < from) { carry[sorted[i].code] = sorted[i].v; i++ }
+        if (carry.isNotEmpty()) out.add(Sample.from(from, Weather(HashMap(carry), spec)))
+        val min = 60_000L
+        while (i < sorted.size) {
+            val m = sorted[i].t / min
+            while (i < sorted.size && sorted[i].t / min == m) { carry[sorted[i].code] = sorted[i].v; i++ }
+            out.add(Sample.from(m * min, Weather(HashMap(carry), spec)))
+        }
+        // poslední známé hodnoty až do teď
+        if (carry.isNotEmpty() && (out.lastOrNull()?.t ?: 0) < to - min) out.add(Sample.from(to, Weather(HashMap(carry), spec)))
+        return out
+    }
+
     /** Rozdělí logy do 15min úseků a sloučí je s databází. */
     private fun store(ctx: Context, p: Prefs, logs: List<TuyaClient.LogEntry>): Int {
         if (logs.isEmpty()) return 0

@@ -101,6 +101,11 @@ class Prefs(ctx: Context) {
             .remove("lastError")
             .apply()
 
+    /** Do kdy platí (prodloužená) zkušební služba Tuya IoT Core, "yyyy-MM-dd" nebo null. */
+    var iotUntil: java.time.LocalDate?
+        get() = sp.getString("iotUntil", null)?.let { try { java.time.LocalDate.parse(it) } catch (e: Exception) { null } }
+        set(v) = put("iotUntil", v?.toString())
+
     var lastError: String?
         get() = sp.getString("lastError", null)
         set(v) = put("lastError", v)

@@ -21,6 +21,7 @@ import cz.gramantik.meteowidget.MeteoDb
 import cz.gramantik.meteowidget.HistoryBackfill
 import cz.gramantik.meteowidget.TuyaClient
 import cz.gramantik.meteowidget.IotExpiry
+import cz.gramantik.meteowidget.RainMelt
 import cz.gramantik.meteowidget.Prefs
 import cz.gramantik.meteowidget.PressureHistory
 import cz.gramantik.meteowidget.Sample
@@ -252,8 +253,8 @@ class StationScreen(private val a: Activity) : MainActivity.Screen {
         val tiles = listOf(
             a.tile("Vítr", "${f1(w.windAvg)} km/h", C.WIND,
                 listOfNotNull(w.windGust?.let { "nárazy ${f1(it)}" }, w.windDir).joinToString(" · ").ifEmpty { null }),
-            a.tile("Srážky dnes", "${f1(w.rainDay)} mm", C.RAIN,
-                w.rainRate?.takeIf { it > 0 }?.let { "prší ${f1(it)} mm/h" } ?: "neprší"),
+            a.tile("Srážky dnes", "${f1(RainMelt.adjust(a, w.rainDay))} mm", C.RAIN,
+                w.rainRate?.takeIf { it > 0 }?.let { if (RainMelt.isActive(a)) "tání námrazy" else "prší ${f1(it)} mm/h" } ?: "neprší"),
             a.tile("Tlak", (w.pressure?.let { String.format(cz, "%.0f", it) } ?: "--") + " hPa$arrow", C.BARO,
                 trend?.let { "za 3 h " + String.format(cz, "%+.1f", it) }),
             a.tile("Pocitově", t(w.feelsLike), C.FEELS, w.windChill?.let { "wind chill ${t(it)}" }),

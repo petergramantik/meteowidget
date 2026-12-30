@@ -32,7 +32,9 @@ object Sync {
                 w.pressure?.let { PressureHistory.add(ctx, listOf(t to it)) }
                 val prev = db.last()
                 // do historie nejvýš 1 záznam za 5 minut
-                if (prev == null || t - prev.t > 5 * 60_000L) db.insert(Sample.from(t, w))
+                // tání námrazy (falešný déšť) – vyhodnotit před uložením, ať se nepočítá do úhrnu
+                val rainEv = try { RainMelt.update(ctx, w) } catch (e: Exception) { RainMelt.Event.NONE }
+                if (prev == null || t - prev.t > 5 * 60_000L) db.insert(Sample.from(t, w).let { it.copy(rain = RainMelt.adjust(ctx, it.rain)) })
                 // mezery v historii (uspaný telefon, restart routeru) -> opakovaně zkusit doplnit z Tuya
                 if (heavy) {
                     try {
@@ -42,7 +44,7 @@ object Sync {
                     }
                 }
                 try {
-                    Notify.checkStation(ctx, w, prev)
+                    Notify.checkStation(ctx, w, prev, rainEv)
                 } catch (e: Exception) {
                     // upozornění nesmí shodit stahování
                 }

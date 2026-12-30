@@ -225,8 +225,8 @@ object WidgetRenderer {
             v.setViewVisibility(R.id.graph_section, View.GONE)
         }
 
-        v.setTextViewText(R.id.rain, w?.rainDay?.let { "${Weather.n1(it)} mm" } ?: "--")
-        val rate = w?.rainRate?.takeIf { it > 0 }
+        v.setTextViewText(R.id.rain, RainMelt.adjust(ctx, w?.rainDay)?.let { "${Weather.n1(it)} mm" } ?: "--")
+        val rate = w?.rainRate?.takeIf { it > 0 && !RainMelt.isActive(ctx) }
         v.setViewVisibility(R.id.rain_rate, if (rate == null) View.GONE else View.VISIBLE)
         v.setTextViewText(R.id.rain_rate, rate?.let { "${Weather.n1(it)} mm/h" } ?: "")
         v.setTextViewText(R.id.dew, Weather.t(w?.dewPoint))

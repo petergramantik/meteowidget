@@ -96,7 +96,7 @@ object Notify {
 
     private fun f1(v: Double) = String.format(Locale("cs", "CZ"), "%.1f", v)
 
-    fun checkStation(ctx: Context, w: Weather, prev: Sample?) {
+    fun checkStation(ctx: Context, w: Weather, prev: Sample?, rainEv: RainMelt.Event = RainMelt.Event.NONE) {
         val n = NotifyPrefs(ctx)
         val h = 3_600_000L
         val out = w.tempOut
@@ -106,9 +106,15 @@ object Notify {
             }
         }
         val rate = w.rainRate
-        if (n.rain && rate != null && rate > 0 && (prev?.rrate ?: 0.0) <= 0.0) {
+        // začátek deště vyhodnocuje RainMelt (odfiltruje tání námrazy za jasna po mrazu)
+        if (n.rain && rate != null && rate > 0 && rainEv == RainMelt.Event.RAIN_START) {
             once(ctx, "rain", 3 * h) {
                 post(ctx, 2, "🌧 Začalo pršet", "Intenzita ${f1(rate)} mm/h.")
+            }
+        }
+        if (n.rain && rate != null && rainEv == RainMelt.Event.MAYBE_MELT) {
+            once(ctx, "rain", 3 * h) {
+                post(ctx, 2, "🌧 Možná prší", "Stanice hlásí srážky už přes 30 min (${f1(rate)} mm/h). Podle předpovědi a slunce jde možná jen o tání námrazy.")
             }
         }
         val gust = w.windGust
